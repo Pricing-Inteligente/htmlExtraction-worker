@@ -1,0 +1,15 @@
+# Personalized ignore
+consume_all_rabbit.py
+delete_mongo.py
+get_mongo_by_id.py
+
+# Python specific folders 
+__pycache__/
+.venv/
+
+# Data folders
+data/
+html_reader.py
+
+# Auxiliary files
+clean.sh

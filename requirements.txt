@@ -1,0 +1,11 @@
+pandas        
+tokenizers     
+transformers   
+accelerate      
+pymongo         
+pika           
+python-dotenv   
+bs4    
+lxml 
+# Se instala torch con cuda 13.0 nightly
+# torch

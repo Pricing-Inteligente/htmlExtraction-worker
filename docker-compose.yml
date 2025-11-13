@@ -1,0 +1,19 @@
+# version: "3.9"
+services:
+  pytorch_worker:
+    build: 
+      context: .
+      dockerfile: Dockerfile
+    container_name: pytorch_worker
+    deploy:
+      resources:
+        limits:
+          memory: 10g           # máximo RAM que puede usar el contenedor
+        reservations:
+          memory: 8g            # memoria mínima garantizada
+    restart: unless-stopped
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+    volumes:
+      - ~/.cache/huggingface:/root/.cache/huggingface
