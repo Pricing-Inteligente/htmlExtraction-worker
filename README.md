@@ -1,64 +1,59 @@
 # Extraction Service
 
-Servicio de extracción y limpieza de datos desde MongoDB usando RabbitMQ.
+Servicio que consume mensajes de RabbitMQ, extrae documentos desde MongoDB y genera colecciones limpias listas para su posterior indexación.
 
-## Estructura del Proyecto
+## Visión general
 
-```
-extraction/
-├── main.py                    # Punto de entrada principal (para Docker)
-├── rabbit_consumer.py         # Consumer de RabbitMQ
-├── mongo_utils.py             # Utilidades para MongoDB
-│
-├── extractors/                # Extractores (NO MODIFICAR)
-│   ├── __init__.py
-│   ├── LimpiezaGPU_var.py    # Extractor de variables
-│   └── LimpiezaGPU.py        # Extractor de productos
-│
-├── processors/                # Procesadores MongoDB
-│   ├── __init__.py
-│   ├── mongo_processor_variables.py  # Procesador para variables
-│   └── mongo_processor_productos.py  # Procesador para productos
-│
-├── watchdog_consumer.sh      # Script watchdog
-├── start_extraction.sh        # Script de inicio
-└── Dockerfile                 # Dockerfile del servicio
-```
+1. `main.py` inicializa las colecciones de trabajo y lanza el `rabbit_consumer`.
+2. El consumer procesa primero la cola `variables_ids` y, cuando termina, continúa con `productos_ids`.
+3. Cada mensaje indica `database`, `collection`, `_id` y opcionalmente `mongo_uri` / `body_field`. El servicio no utiliza `.env`: todo llega en el payload.
+4. Los procesadores en `processors/` delegan la limpieza a los extractores GPU (`extractors/`), generando documentos en las colecciones `clean_*`.
+5. Se mantiene un heartbeat en `/tmp/rabbit_consumer_heartbeat.txt` para monitoreo básico.
 
-## Uso
 
-### Con Docker
+
+## Ejecución
+
+### Docker directo
 ```bash
 docker build -t extraction-service .
-docker run extraction-service
+docker run --rm extraction-service
 ```
 
-### Directamente
+### Docker Compose
+`docker-compose.yml` levanta RabbitMQ, MongoDB y el worker con la red y credenciales ya configuradas:
 ```bash
-python main.py
+docker-compose up --build
 ```
 
-### Con scripts
+### Ejecución local (requiere RabbitMQ y Mongo activos)
 ```bash
-./start_extraction.sh start
+python3 main.py
 ```
 
-## Formato de Mensaje RabbitMQ
+## Formato de mensaje RabbitMQ
 
-```json
+```jsonc
 {
-    "database": "raw_variables_playwright",
-    "collection": "nombre_coleccion_variables",
-    "_id": "507f1f77bcf86cd799439012",
-    "mongo_uri": "mongodb://10.34.1.50:17048",  // opcional
-    "body_field": "data.html_raw",               // opcional (default: "data.html_raw")
-    "clean_collection": "clean_docs"             // opcional (default: "clean_docs")
+  "_id": "507f1f77bcf86cd799439012",
+  "database": "raw_variables_playwright",
+  "collection": "nombre_coleccion_variables",
+  "mongo_uri": "mongodb://10.34.1.50:17048", // opcional, default RabbitConsumer.MONGO_URI
+  "body_field": "data.html_raw"              // opcional, default "data.html_raw"
 }
 ```
 
-## Notas
+Para productos se envían mensajes idénticos apuntando a la cola `productos_ids`. La colección limpia se deduce automáticamente (ej. `raw_variables_*` → `clean_variables_*`).
 
-- Los archivos en `extractors/` NO deben ser modificados
-- Todas las configuraciones vienen desde RabbitMQ (no usa .env)
-- La base de datos de destino se deriva automáticamente: `raw_*` → `clean_*`
+## Logs y monitoreo
+
+- Heartbeat: `/tmp/rabbit_consumer_heartbeat.txt` (timestamp Unix).
+- Logs estándar describen el progreso de cada ID y las excepciones.
+- El watchdog (`watchdog.sh`) puede usarse como entrypoint para reiniciar el worker si deja de latir el heartbeat.
+
+## Buenas prácticas
+
+- No modificar los archivos dentro de `extractors/`; son pipelines GPU validados.
+- Si necesitas limpiar colecciones manualmente, usa scripts auxiliares locales (ignorados por git).
+- Mantén RabbitMQ y Mongo accesibles desde la misma red que el worker (valores por defecto: host `10.34.1.50`, puertos `17047/17048`).
 
