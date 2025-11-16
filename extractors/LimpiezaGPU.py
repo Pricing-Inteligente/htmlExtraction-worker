@@ -197,7 +197,6 @@ def _is_listprice_class(classes) -> bool:
 def _has_ancestor_class(node, pattern: str, up: int = 5) -> bool:
     """
     Devuelve True si algún ancestro (hasta 'up' niveles) matchea con el patrón de clase.
-    Útil para descartar precios tachados/strike.
     """
     try:
         rx = re.compile(pattern, re.I)
@@ -235,7 +234,6 @@ def _is_jumbo(raw: str) -> bool:
 
 def _in_related_section(node, up: int = 8) -> bool:
     """
-    True si el nodo está dentro de módulos de relacionados/upsell/cross-sell/carouseles.
     Evita que precios de carruseles (slick, related, etc.) contaminen el fallback global.
     """
     try:
@@ -277,7 +275,7 @@ def _collect_segmented_amount_anywhere(doc: str) -> Optional[str]:
             around = parent.get_text(" ", strip=True).lower()
             
 
-            # filtros rápidos de contexto PUM/antes (ahora también con ml)
+            # filtros rápidos de contexto PUM/antes
             unit_or_pum = [
                 " c/u", "/kg", "/ kg", "por kg",
                 "/g", "/ g", "por g",
@@ -396,29 +394,29 @@ def extract_price(raw: str) -> str:
     """
     Pipeline paso-a-paso:
       1) Carrefour/VTEX: currencyContainer del precio del producto (evitando dynamic-weight y list-price)
-      1c)visible .price -> "$56.00" (rehecho: recoge todos y elige el mayor, sin usar ancla)
+      1c)visible .price -> "$56.00" (recoge todos y elige el mayor, sin usar ancla)
       1c.1)Frecuento:ps-product_price-right (descarta <del>/<s>)
       1d)D1(VTEX CO):leer commertialOffer/spotPrice/Price/ListPrice/TotalValuePlusInterestRate
       2)VTEX:concatenación de spans(Code/Literal/Integer/Group/Decimal/Fraction)
       2b)currencyInteger/Group/.. bajo un mismo padre aunque no sea 'currencyContainer'
       3) data-fixed-price="true"
       4) Metadatos:
-         4a)JSON-LD robusto (Product->offers: price/lowPrice/highPrice) con defer si es “pequeño”
-         4b)Regex tolerante Offer/AggregateOffer con números con/sin comillas (con defer si es “pequeño”)
+         4a)JSON-LD robusto (Product->offers: price, lowPrice, highPrice) con defer si es “pequeño”
+         4b)Regex tolerante Offer/AggregateOffer con números con o sin comillas (con defer si es “pequeño”)
          4c)itemprop=price / og:price:amount (con defer si es “pequeño”)
       5)JSON/estado VTEX: sellingPrice / commertialOffer / Price / spotPrice
-      5b)Heurística genérica CTA/adyacente (sin selector específico)
+      5b)Heurística genérica CTA/adyacente (sin un selector específico)
       6)Fallback con símbolo + filtros de contexto
 
     Además:
-      - Si el candidato elegido es “pequeño” (< SMALL_PRICE_DEFER) y se detecta un precio grande local (con miles)
+      - Si el candidato elegido es “pequeño” y se detecta un precio grande local (con miles)
         fuera de contexto de 'antes/strike/PUM', se prefiere ese precio grande.
-      - EXCEPCIÓN: en D1 (d1.com.co) NO se aplica ese override.
+      - EXCEPCIÓN: en D1 (d1.com.co) aqui no se aplica ese override.
     """
     raw_norm = _clean_spaces(preclean_html(raw))
     candidates: List[tuple] = []
 
-    # Símbolos de moneda (unificado) y versión estricta (no letras justo antes)
+    # Símbolos de moneda y versión estricta (no pueden existir letras justo antes)
     CURRENCY_SYMS = r'(?:US\$|MX\$|S/\.?|R\$|B/\.|₡|₲|Gs\.?|\$)'
     STRICT_SYM = r'(?<![A-Za-z])' + CURRENCY_SYMS
 
@@ -447,7 +445,7 @@ def extract_price(raw: str) -> str:
             return False
 
     def _near_text(el, max_up=3, max_siblings=4):
-        "Texto de elemento, padres (hasta 3) y algunos hermanos; para evaluar contexto."
+        "Texto de elemento, padres (hasta 3) y algunos hermanos, funcion para evaluar contexto."
         parts = []
         try:
             parts.append(el.get_text(" ", strip=True))
@@ -3241,3 +3239,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
