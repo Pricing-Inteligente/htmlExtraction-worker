@@ -751,7 +751,7 @@ def extract_price(raw: str) -> str:
                         _log_price(f"VTEX product-price container -> {val}")
                         break
 
-            # 1b.2) Magento: price-box del producto principal
+            # 1b.2) price-box del producto principal
             if not candidates:
                 box = soup.select_one("div.price-box.price-final_price[data-product-id]")
                 if box:
@@ -779,7 +779,7 @@ def extract_price(raw: str) -> str:
                                 _log_price(f"Magento price-box (amount) -> {val}")
                             except Exception:
                                 pass
-                    # (c) visible span.price
+                    # (c) cuando span.price es visible
                     if not candidates:
                         vis = box.select_one("span.price")
                         if vis:
@@ -825,7 +825,7 @@ def extract_price(raw: str) -> str:
                     candidates.append(("frecuento_price_right", best_val, "ps-product__price-right (direct-text max)"))
                     _log_price(f"Frecuento ps-product__price-right (max) -> {best_val}")
 
-            # 1c.2) AutoMercado (CR): span.medium-text con ₡/$ como texto directo (no tachado)
+            # 1c.2) AutoMercado: span.medium-text con ₡/$ como texto directo
             if not candidates:
                 try:
                     boxes = soup.select("span.medium-text")
@@ -942,7 +942,7 @@ def extract_price(raw: str) -> str:
 
 
 
-            # Salemma (PY): precio principal dentro de <p class="pricedetails-off"> ... "Gs. 17.400 por unidad"
+            # Salemma (PY): precio principal dentro de <p class="pricedetails-off"> ej: "Gs. 17.400 por unidad"
             if not candidates:
                 try:
                     soup = BeautifulSoup(raw_norm, "lxml")
@@ -964,7 +964,7 @@ def extract_price(raw: str) -> str:
 
             
 
-            # 1c) visible .price (sin ancla, elige el mayor)
+            # 1c) cuando visible .price (sin ancla, elige el mayor)
             if not candidates:
                 found: List[Tuple[float, str, str]] = []  # (num, "$x.xx", txt_full)
                 for cont in soup.select(".price"):
@@ -1317,7 +1317,7 @@ def extract_price(raw: str) -> str:
                 sym = mtxt.group(1) or SYM_HINT
                 amt = _norm_amount_preserve_thousands(mtxt.group(2))
 
-                # evita ceros tipo R$ 0,00
+                # evita ceros ej: R$ 0,00
                 if re.sub(r"[^\d]", "", amt) in ("", "0"):
                     continue
 
@@ -1445,7 +1445,7 @@ def extract_price(raw: str) -> str:
 
 
 
-        # --- Carrefour BR (mercado.carrefour.com.br) buy-box ---
+        #Carrefour BR (mercado.carrefour.com.br) buy-box
     if not candidates and _HAS_BS4:
         try:
             soup = BeautifulSoup(raw_norm, "lxml")
@@ -1516,7 +1516,7 @@ def extract_price(raw: str) -> str:
 
 
 
-    #(6) Fallback símbolo + filtros
+    #(6) Fallback símbolo mas filtros
     if not candidates:
         price_rx = re.compile(
             rf'({STRICT_SYM})\s*(?:&nbsp;)?\s*(\d{{1,3}}(?:[.,]\d{{3}})*(?:[.,]\d{{2}})?|\d+)',
@@ -1616,7 +1616,7 @@ def extract_price(raw: str) -> str:
 
 
 
-            # --- PARCHE: Nunca permitir que fallback_symbol (p. ej. $0) gane si hay otro candidato > 0
+            # Nunca permitir que fallback_symbol (p. ej. $0) gane si hay otro candidato > 0
     if candidates:
         # Si hay algún candidato > 0 que NO sea fallback, preferirlo
         non_fallback = [(t, v, w) for (t, v, w) in candidates if t != "fallback_symbol"]
@@ -1658,7 +1658,7 @@ def extract_price(raw: str) -> str:
 def _extract_quantity_unit(name: str):
     """
     Extrae cantidad + unidad del nombre del producto.
-    Ejemplos válidos: '1 kg', '900g', '500 ml', '700 g', '1 Lt', '1l', '1 pieza',
+    Ejemplos considerados validos: '1 kg', '900g', '500 ml', '700 g', '1 Lt', '1l', '1 pieza',
     '500GR', '500 gramos', '1 kgr', '1 kilo', '2 pzas', '6 pack'
     """
     if not name:
@@ -1719,7 +1719,7 @@ def _extract_unit_from_price_context(raw: str) -> str:
 
 
 def _soup_text_first(doc: str, selector: str) -> str:
-    """Devuelve texto/valor del primer elemento encontrado por CSS selector.
+    """Devuelve valor del primer elemento encontrado por CSS selector.
        Si es <input>, usa el atributo value."""
     if not _HAS_BS4:
         return ""
@@ -1784,7 +1784,7 @@ _COMMON_BRANDS = {
     "italac", "qualitá", "qualita", "pão de açúcar", "pao de acucar", "extra mercado"
 }
 
-# stopwords que NO son marca
+# stopwords que no son marca
 _BRAND_ANTIWORDS = {
     "grown", "mountain",       
     "oro", "grano", "cafe", "café", "molido", "tostado",
@@ -1803,7 +1803,7 @@ def _guess_brand_from_name(name: str) -> str | None:
         if re.search(rf"\b{re.escape(b)}\b", lower):
             return " ".join(p.capitalize() for p in b.split())
 
-    # 2) Patrón con determinante (EL|LA|LOS|LAS) + palabra en mayúsculas (El Pocillo, La Paulina)
+    # 2) Patrón con determinante mas la palabra en mayúsculas
     m = re.search(r'\b(EL|LA|LOS|LAS)\s+([A-ZÁÉÍÓÚÜÑ]{3,})\b', name)
     if m and m.group(2).lower() not in _BRAND_ANTIWORDS:
         return m.group(1).title() + " " + m.group(2).title()
@@ -1829,7 +1829,7 @@ def _guess_brand_from_name(name: str) -> str | None:
 def _strip_diacritics(s: str) -> str:
     return "".join(ch for ch in unicodedata.normalize("NFKD", s or "") if not unicodedata.combining(ch))
 
-# Alias seguros (sin atajos ambiguos)
+# Alias seguros
 _BRAND_ALIASES = {
     "pao de acucar": "Pão de Açúcar",
     "pão de açúcar": "Pão de Açúcar",
@@ -1858,9 +1858,9 @@ def _prefer_brand_from_name(current: str, name: str, html: str = "") -> str:
     """
     Prefiere la marca inferida del nombre solo si:
       - la marca actual está vacía o es genérica, o
-      - la marca inferida es una 'marca conocida' (_COMMON_BRANDS) y la actual no lo es,
-        o (más estricto) si la inferida está en el nombre y también es 'conocida'.
-    Evita sobreescribir marcas válidas con categorías (p. ej., 'Papas', 'Leche').
+      - la marca inferida es una marca comun y la actual no lo es,
+        o si la inferida está en el nombre y también es conocida.
+    Evita sobreescribir marcas válidas con categorías ej: papas, leche.
     """
     guess = _guess_brand_from_name(name)
     if not guess:
@@ -1874,12 +1874,12 @@ def _prefer_brand_from_name(current: str, name: str, html: str = "") -> str:
     if (not current) or _is_generic_brand(current):
         return _normalize_brand(guess, html)
 
-    # 2) si la inferida es 'conocida' y la actual NO lo es -> acepta la inferida
+    # 2) si la inferida es 'conocida' y la actual NO lo es entonces se acepta la inferida
     if (guess_norm in _COMMON_BRANDS) and (cur_norm not in _COMMON_BRANDS):
         return _normalize_brand(guess, html)
 
-    # 3) más estricto: si la actual no aparece en el nombre, la inferida sí aparece
-    #    y además la inferida es 'conocida' -> acepta la inferida
+    # 3) si la actual no aparece en el nombre, la inferida sí aparece
+    #    y además la inferida es conocida entonces se acepta la inferida
     if (cur_norm not in name_norm) and (guess_norm in name_norm) and (guess_norm in _COMMON_BRANDS):
         return _normalize_brand(guess, html)
 
@@ -1889,8 +1889,8 @@ def _prefer_brand_from_name(current: str, name: str, html: str = "") -> str:
 
 def _site_brand_hint(html: str) -> str:
     """
-    Intenta inferir la marca/retailer de la página (para marcas de tienda/granel).
-    De momento, soporta Jumbo CL.
+    Intenta inferir la marca retailer de la página (para marcas de tienda/granel).
+    soporta Jumbo CL.
     """
     txt = (html or "")
     low = txt.lower()
@@ -1904,7 +1904,7 @@ def _site_brand_hint(html: str) -> str:
 
 def _normalize_brand(brand: str, html: str = "") -> str:
     """
-    Canoniza/expande marcas usando alias seguros y evitando mapear códigos cortos ambiguos.
+    Canoniza marcas usando alias seguros y evitando mapear códigos cortos ambiguos.
     """
     b = (brand or "").strip()
     if not b:
@@ -1926,11 +1926,11 @@ def _normalize_brand(brand: str, html: str = "") -> str:
     if bn in _BRAND_ALIASES:
         return _BRAND_ALIASES[bn]
 
-    # si muy corta y no es acrónimo válido entonces no adivinar
+    # si muy corta y no es acrónimo valido entonces no adivinar
     if len(bn) <= 2 and b.upper() not in _VALID_TWO_LETTER_BRANDS:
         return ""
 
-    # capitalización básica (respeta acrónimos)
+   
     if b.isupper() and len(b) <= 6:
         return b
     return b.title()
@@ -1944,7 +1944,7 @@ def _parse_packs_weights_from_title(title_text: str):
     """
     Extrae (packs, weights[]) del título visible. 
     packs: int o None
-    weights: lista de tuplas (float, unidad) e.g. [(136.0,'g'), (6.0,'oz')]
+    weights: ej 136.0, g  6.0, oz
     """
     packs = None; weights = []
     if not title_text:
@@ -1963,8 +1963,8 @@ def _parse_packs_weights_from_title(title_text: str):
 def _extract_pricesmart_fields(raw: str) -> Dict[str, str]:
     """
     PriceSmart: nombre desde breadcrumb/H2/[prodname].
-    Marca: primero H3 del bloque de título, luego tabla (Marca/Brand), luego fallback desde nombre.
-    Cantidad/unidad: del título (packs/pesos).
+    Marca: primero H3 del bloque de titulo, luego tabla (Marca/Brand), luego fallback desde nombre.
+    Cantidad/unidad: del titulo 
     """
     out = {"nombre": "", "marca": "", "cantidad": "", "unidad": ""}
     if not _HAS_BS4:
@@ -1972,7 +1972,7 @@ def _extract_pricesmart_fields(raw: str) -> Dict[str, str]:
     try:
         soup = BeautifulSoup(raw, "lxml")
 
-        # 1) Nombre desde breadcrumb actual, o H2, o atributo [prodname]
+        # 1) Nombre desde breadcrumb actual, o H2, o atributo
         name = ""
         bc = soup.select_one("nav.breadcrumbs a.current")
         if bc and bc.get_text(strip=True):
@@ -2073,7 +2073,7 @@ def _extract_superseis_fields(raw: str) -> Dict[str, str]:
         if m:
             out["nombre"] = html_text(m.group(1))
 
-    # (Marca: normalmente viene en el nombre, dejamos al pipeline global inferirla)
+    # (Marca: normalmente viene en el nombre, se dejo al pipeline global inferirla)
     return {k: v for k, v in out.items() if v}
 
 
@@ -2125,7 +2125,7 @@ def _extract_alvi_fields(raw: str) -> Dict[str, str]:
                 # priceSteps: tiers y precio promocional
                 price_steps = p.get("priceSteps") or []
 
-                # Regla: si hay oferta/tiers -> usar el precio regular (listPrice si existe)
+                # Regla: si hay oferta/tiers entonces usar el precio regular (listPrice si existe)
                 # si no, usar price.
                 chosen = None
                 if price_steps or in_offer:
@@ -2213,8 +2213,8 @@ def _extract_jumbo_cl_fields(raw: str) -> Dict[str, str]:
 
 def _extract_olimpica_fields(raw: str) -> Dict[str, str]:
     """
-    Olímpica (PDP): obtiene nombre, marca y referencia desde JSON-LD (Product).
-    Si el nombre trae una medida (3 L, 500 ml, 2.5 Kg...), extrae cantidad/unidad.
+    Olimpica (PDP): obtiene nombre, marca y referencia desde JSON-LD (Product).
+    Si el nombre trae una medida (3 L, 500 ml, etc) entonces extrae cantidad/unidad.
     """
     out = {"nombre": "", "marca": "", "referencia": "", "cantidad": "", "unidad": ""}
 
@@ -2305,13 +2305,12 @@ def _extract_biggie_fields(raw: str) -> Dict[str, str]:
 
 
 
-# Angular-style extractor (LaComer y similares) 
+# Angular-style extractor (LaComer y parecidos) 
 _UNITS_RE_ANG = re.compile(r'(?<!\w)(\d+[.,]?\d*)\s*(kg|g|l|lt|ml|oz|un|pieza|pza|unidad|pack|bolsa|botella)s?(?!\w)', re.I)
 
 def _extract_angular_fields(raw: str) -> Dict[str, str]:
     """
-    Extrae nombre, marca, cantidad, unidad y referencia para páginas Angular.
-    No pisa tu lógica; solo devuelve lo que encuentre.
+    Extrae nombre, marca, cantidad, unidad y referencia para paginas Angular.
     """
     out = {"nombre": "", "marca": "", "cantidad": "", "unidad": "", "referencia": ""}
 
@@ -2333,7 +2332,7 @@ def _extract_angular_fields(raw: str) -> Dict[str, str]:
         out["marca"]  = _soup_text_first(raw, "#marDes") or out["marca"]
         out["referencia"] = _soup_text_first(raw, "#artEan") or _soup_text_first(raw, "#artean") or out["referencia"]
 
-        # Título fragmentado
+        # Titulo fragmentado
         name_box = soup.select_one('span.txt-product-name[itemprop="name"]')
         if name_box:
             brand_node = name_box.find(attrs=lambda a: a and any("renderHtml(sac.marDes" in str(v) for v in a.values()))
@@ -2378,7 +2377,7 @@ def _extract_angular_fields(raw: str) -> Dict[str, str]:
 def _norm_ws(s: str) -> str:
     return re.sub(r"\s+", " ", s or "").strip()
 
-# cantidad/unidad desde el nombre del producto (e.g., "500 g", "1 kg", "250ml", "x12 un")
+# cantidad/unidad desde el nombre del producto ("500 g", "250ml", "x12 un")
 _QTY_UNIT_RE = re.compile(
     r'(?<![\w])(\d{1,4}(?:[.,]\d{1,3})?)\s*(kg|g|l|ml|un|uni|und|uds|lb|oz)\b',
     re.IGNORECASE
@@ -2401,7 +2400,6 @@ def _qty_unit_from_name(name: str):
 def _extract_carrefour_pt_fields(raw: str) -> Dict[str, str]:
     """
     Extrae campos de PDPs de mercado.carrefour.com.br (VTEX).
-    No pisa nada: solo devuelve lo que encuentre.
     """
     out = {"nombre": "", "marca": "", "referencia": "", "descripcion": "", "ean": ""}
 
@@ -2481,8 +2479,8 @@ def _extract_coto_ar_fields(raw: str) -> Dict[str, str]:
     """
     Extrae campos de PDP Coto Digital (AR):
       - Nombre: h2.title.text-dark
-      - Marca: fila 'MARCA : ...' en table.tblData
-      - Referencia: 'PLU: ... | EAN: ...' dentro de '.rating-wrap span' (prefiere EAN)
+      - Marca: fila 'MARCA' en table.tblData
+      - Referencia: 'PLU: | EAN:' dentro de '.rating-wrap span' (prefiere EAN)
     """
     out = {"nombre": "", "marca": "", "referencia": ""}
 
@@ -2522,9 +2520,9 @@ def _extract_coto_ar_fields(raw: str) -> Dict[str, str]:
     
 def _extract_tiendasd1_fields(raw: str) -> Dict[str, str]:
     """
-    Tiendas D1 (domicilios.tiendasd1.com): nombre y sku salen claros.
+    Tiendas D1 (domicilios.tiendasd1.com): nombre y sku aparecen.
     - Nombre: <p class="prod__name">BANANO UNIDAD</p>
-    - JSON-LD id="product-structured-data" con {"name":..., "sku":..., "brand":{"name": "."}}
+    - JSON-LD id="product-structured-data" con {"name": , "sku": , "brand":{"name": "."}}
     """
     out = {"nombre": "", "marca": "", "referencia": ""}
 
@@ -2560,7 +2558,7 @@ def _extract_tiendasd1_fields(raw: str) -> Dict[str, str]:
             except Exception:
                 pass
 
-        # 3) Fallback de marca (evitar tomar "Descripción")
+        # 3) Fallback de marca (evita tomar "Descripción")
         if not out["marca"]:
             a = soup.select_one('a[href*="brands"]')
             bn = (a.get_text(strip=True) if a else "").strip()
@@ -2601,7 +2599,7 @@ def parse_fields(raw: str) -> Dict[str, str]:
         for k in ("cantidad","unidad"):
             if alvi.get(k) and not fields.get(k):
                 fields[k] = alvi[k]
-        # si ya vino precio formateado, úsalo y marca un flag para saltar extract_price
+        # si ya vino precio formateado, usalo y marca un flag para saltar extract_price
         if alvi.get("precio"):
             fields["_alvi_price"] = alvi["precio"]
 
@@ -2623,7 +2621,7 @@ def parse_fields(raw: str) -> Dict[str, str]:
         if jmb.get("precio"):
             fields["_jumbo_price"] = jmb["precio"]
 
-            # >>> si usamos el precio visible de producto, forzar qty/unit del NOMBRE (si existen)
+            # si usamos el precio visible de producto, forzar qty/unit del nombre en el caso de que existan
             q, u = _qty_unit_from_name(fields.get("nombre",""))
             if q and u:
                 fields["cantidad"], fields["unidad"] = q, u
@@ -2656,7 +2654,7 @@ def parse_fields(raw: str) -> Dict[str, str]:
     if carf.get("ean"):
         fields.setdefault("ean", carf["ean"])
 
-    # 0c) Tiendas D1 (prioritario para evitar tomar <h1> "Descripción")
+    # 0c) Tiendas D1 (prioritario para evitar tomar "Descripción")
     d1 = _extract_tiendasd1_fields(raw)
     for k in ("nombre","marca","referencia"):
         v = d1.get(k)
@@ -2690,7 +2688,7 @@ def parse_fields(raw: str) -> Dict[str, str]:
         fields["marca"] = ss["marca"]
 
 
-    # si la marca existente parece una categoría o producto (p.ej. "Spaghetti"),
+    # si la marca existente parece una categoría o producto ( ej. "Spaghetti"),
     # y Biggie trajo una marca real, reemplázala:
     if big.get("marca") and fields.get("marca"):
         if re.search(r'\b(?:spag(?:he|e)t(?:ti|thi)|spaguetti|spagetthi|fideo|pasta|arroz|leche|az[uú]car|caf[eé]|galletas?|aceite|harina)\b', 
@@ -2699,7 +2697,7 @@ def parse_fields(raw: str) -> Dict[str, str]:
 
 
 
-    # 1) Nombre (prefiere <h1>) — si anteriores no lo llenaron
+    # 1) Nombre (prefiere <h1>) en el caso de que los anteriores no lo llenaron
     if not fields["nombre"]:
         m = re.search(r"<h1[^>]*>(.*?)</h1>", raw, re.S | re.I)
         if m:
@@ -2751,25 +2749,25 @@ def parse_fields(raw: str) -> Dict[str, str]:
     # normaliza/expande (sin atajos ambiguos)
     fields["marca"] = _normalize_brand(fields["marca"], raw)
 
-    # corrección por marca de tienda (Jumbo) y marcas genéricas
+    # corrección por marca de tienda (Jumbo) y marcas genericas
     retailer = _site_brand_hint(raw)
     if retailer:
         # si quedó vacía, genérica o errónea (e.g., Extra Mercado en un sitio de Jumbo) → usa retailer
         if (not fields["marca"]) or _is_generic_brand(fields["marca"]) or _strip_diacritics(fields["marca"].lower()) in {"extra mercado", "extra"}:
             fields["marca"] = retailer
 
-    # también si quedó algo como "Granel"/"Unidad"/"Descripción" (genéricas) → retailer
+    # tambien si quedó algo como "Granel"/"Unidad"/"Descripción" (genéricas) 
     if _is_generic_brand(fields["marca"]):
         fields["marca"] = retailer
 
 
-    # Si el nombre revela una marca clara (p.ej. 'Mayagüez') y la extraída es ajena (p.ej. 'Rebajon'), prioriza la del nombre
+    # Si el nombre revela una marca clara (ej: Mayagüez) y la extraída es ajena (ej: Rebajon), prioriza la del nombre
     if fields.get("nombre"):
         fields["marca"] = _prefer_brand_from_name(fields.get("marca",""), fields["nombre"], raw)
     
 
 
-    # Si tras normalizar sigue vacía o menor o igual a 2 chars, reintenta con la inferencia del nombre
+    # Si tras normalizar sigue vacia o menor o igual a 2 chars, reintenta con la inferencia del nombre
     bn = _strip_diacritics((fields["marca"] or "").lower())
     if (not bn or len(bn) <= 2) and fields["nombre"]:
         guessed = _guess_brand_from_name(fields["nombre"])
@@ -2798,7 +2796,7 @@ def parse_fields(raw: str) -> Dict[str, str]:
 
 
 
- # 5) Descripción
+ # 5) Descripcion
     if not _is_olimpica(raw):
         m = re.search(r'class="[^"]*(?:productDescriptionText|tabDescriptionValue)[^"]*"[^>]*>(.*?)</', raw, re.S | re.I)
         if m:
@@ -2832,7 +2830,7 @@ def parse_fields(raw: str) -> Dict[str, str]:
             if not fields["unidad"]:
                 fields["unidad"] = uni
 
-    # Resolución packs vs. peso cuando el título trae ambos
+    # Resolución packs vs. peso cuando el titulo trae ambos
     if fields.get("nombre"):
         packs, weights = _parse_packs_weights_from_title(fields["nombre"])
         if packs:
@@ -2856,7 +2854,7 @@ def parse_fields(raw: str) -> Dict[str, str]:
             if u2 and not fields["unidad"]:
                 fields["unidad"] = u2
 
-    # Fallback B (acotado): buscar alrededor del <h1> para evitar “Productos similares” ---
+    # Fallback B (acotado): buscar alrededor del <h1> para evitar productos similares
     if (not fields["cantidad"] or not fields["unidad"]):
         h1 = re.search(r"<h1[^>]*>(.*?)</h1>", raw, re.I | re.S)
         slice_txt = raw
@@ -2886,8 +2884,8 @@ def build_hints(fields: Dict[str,str]) -> str:
     s = "\n".join(lines)
     return s[:400]
 
-# Ajustes CUDA/atención 
-os.environ.setdefault("PYTORCH_SDP_ATTENTION", "0")              # usa 'eager'
+# Ajustes CUDA/atencion
+os.environ.setdefault("PYTORCH_SDP_ATTENTION", "0")          
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "max_split_size_mb:64")
 
 def _disable_sdp():
@@ -3009,7 +3007,7 @@ def _canonicalize(md: str, fields: Dict[str, str]) -> str:
         header_name = _dedupe_title(m.group(1).strip())
     nombre = _dedupe_title(fields.get("nombre") or header_name or grab("Nombre") or "Producto")
 
-    # Para los campos clave, siempre preferimos lo estructurado del extractor
+    # Para los campos clave, se prefiere lo estructurado del extractor
     marca_struct   = (fields.get("marca") or "").strip()
     precio_struct  = (fields.get("precio") or "").strip()
     ref_struct     = (fields.get("referencia") or "").strip()
@@ -3069,7 +3067,7 @@ def extract_md(txt: str) -> str:
     if start == -1 and end != -1:
         return txt[:end].strip()
 
-    # fallback: si el modelo puso 'Markdown:' antes del bloque
+    # fallback: si el modelo puso Markdown: antes del bloque
     cut = txt.rfind("Markdown:")
     if cut != -1:
         txt = txt[cut + len("Markdown:"):]
@@ -3125,7 +3123,7 @@ def ensure_min_fields(md: str, fields: Dict[str,str]) -> str:
     out = re.sub(r"\n{3,}", "\n\n", out).strip()
     return out
 
-# Stopping criteria para </md> 
+# Stopping criteria para md
 class StopOnTokens(StoppingCriteria):
     def __init__(self, stop_ids: List[int]): self.stop_ids = stop_ids
     def __call__(self, input_ids: torch.LongTensor, scores: torch.FloatTensor, **kwargs) -> bool:
@@ -3149,7 +3147,7 @@ def generate_md_from_chunk(tok, model, html_chunk: str, hints: str,
         gen_kwargs = dict(
             max_new_tokens=mnt,
             repetition_penalty=1.0,
-            do_sample=False,                     # determinista
+            do_sample=False,                     # que sea determinista
             eos_token_id=tok.eos_token_id,
             pad_token_id=tok.pad_token_id,
             stopping_criteria=stopping,
@@ -3184,7 +3182,7 @@ def html_to_md(tok, model, html: str, fields: Dict[str,str]) -> str:
             outputs.append(md_part)
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
-    # Selección de UN SOLO bloque + canonización
+    # Selección de UN SOLO bloque mas canonización
     md = pick_best_md(outputs, fields) or ""
     md = ensure_min_fields(md, fields)
     return md
@@ -3239,4 +3237,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
